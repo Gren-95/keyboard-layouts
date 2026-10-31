@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XKB keyboard layouts</title>
+<meta name="description" content="Browse every X11/XKB keyboard layout as a keyset you can switch between Base, Shift, AltGr and AltGr+Shift levels, with dead keys and per-variant differences marked.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --mat:#262d35; --plate:#313a45; --plate-edge:#1c232b; --panel:#2b333d;
+    --cap:#e9e5db;  --cap-sh:#c9c3b4;  --legend:#232d39;
+    --cap-blue:#1c5e92; --cap-blue-sh:#134b73;
+    --cap-mod:#39424e;  --cap-mod-sh:#2a313a;
+    --cap-amber:#d6a24c; --cap-amber-sh:#ac7c2c;
+    --bone:#ece8de;
+    --ink:#dfe4ea; --ink-soft:#929ca8; --ink-faint:#6b7481;
+    --led:#53b7ff; --rule:#3d4854;
+    --cap-h:52px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(130% 90% at 62% 4%, #323c48 0%, var(--mat) 60%, #1f252c 100%);
+    background-attachment:fixed; color:var(--ink);
+    font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+
+  .app{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
+
+  /* ---------- sidebar ---------- */
+  .side{position:sticky;top:0;align-self:start;height:100vh;display:flex;flex-direction:column;
+    background:linear-gradient(180deg,#2b333d,#252c34);border-right:1px solid var(--plate-edge)}
+  .side .brand{padding:18px 18px 12px}
+  .side .brand b{display:block;font-weight:800;font-size:16px;letter-spacing:-.01em;color:#f2f5f8}
+  .side .brand span{display:block;font-size:12px;color:var(--ink-faint);margin-top:2px}
+  .search{padding:0 14px 12px}
+  .search input{width:100%;font-family:inherit;font-size:14px;color:var(--ink);
+    background:#1e242b;border:1px solid var(--rule);border-radius:9px;padding:9px 11px}
+  .search input::placeholder{color:var(--ink-faint)}
+  .search input:focus{outline:2px solid var(--led);outline-offset:1px;border-color:var(--led)}
+  .count{padding:0 18px 8px;font-size:11.5px;color:var(--ink-faint)}
+  .list{flex:1;overflow-y:auto;padding:0 8px 16px}
+  .li{display:block;width:100%;text-align:left;cursor:pointer;font-family:inherit;
+    background:none;border:0;color:var(--ink);padding:8px 10px;border-radius:8px;border-left:2px solid transparent}
+  .li:hover{background:#333d48}
+  .li .nm{font-size:13.5px;font-weight:600;line-height:1.25}
+  .li .mt{font-size:11px;color:var(--ink-faint);margin-top:1px}
+  .li.on{background:#2f5675;border-left-color:var(--led)}
+  .li.on .nm{color:#eaf4ff}
+  .li.on .mt{color:#aacbe6}
+  .li:focus-visible{outline:2px solid var(--led);outline-offset:-2px}
+
+  /* ---------- main ---------- */
+  .main{padding:26px 26px 64px;min-width:0}
+  .now{margin-bottom:16px}
+  .now h1{margin:0;font-weight:800;font-size:clamp(24px,3.4vw,34px);letter-spacing:-.02em;color:#f4f6f9;line-height:1.05}
+  .now .langs{margin-top:6px;font-size:13px;color:var(--ink-soft)}
+  .vlist{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 18px}
+  .vk{appearance:none;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:600;
+    color:var(--ink-soft);background:#2d363f;border:1px solid var(--rule);
+    border-radius:8px;padding:7px 11px;line-height:1.1}
+  .vk:hover{color:var(--ink);border-color:#53606d}
+  .vk[aria-pressed="true"]{color:var(--bone);background:var(--cap-blue);border-color:var(--cap-blue-sh)}
+  .vk:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+
+  .stage{overflow-x:auto;padding:4px 2px 10px;margin:0 -2px}
+  .board{min-width:772px;background:linear-gradient(var(--plate),var(--panel));
+    border:1px solid var(--plate-edge);border-radius:16px;padding:16px;
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -20px rgba(0,0,0,.7)}
+  .strip{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;
+    padding:0 2px 13px;margin-bottom:13px;border-bottom:1px solid var(--rule)}
+  .strip .grp{display:flex;align-items:center;gap:9px}
+  .strip .lbl{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ink-faint)}
+  .spacer{flex:1 1 30px}
+
+  .lk{appearance:none;cursor:pointer;font-family:inherit;color:var(--legend);
+    background:var(--cap);border:1px solid var(--cap-sh);border-radius:7px;padding:6px 12px 5px;
+    line-height:1.1;text-align:center;
+    box-shadow:0 2px 0 var(--cap-sh),0 3px 5px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.4)}
+  .lk .n{display:block;font-weight:700;font-size:12.5px}
+  .lk .lv{display:block;font-size:9.5px;font-weight:500;color:#5e6b55;margin-top:1px}
+  .lk[aria-pressed="true"]{background:var(--cap-blue);border-color:var(--cap-blue-sh);color:var(--bone);
+    transform:translateY(2px);box-shadow:0 0 0 1px var(--cap-blue-sh),inset 0 2px 4px rgba(0,0,0,.4)}
+  .lk[aria-pressed="true"] .lv{color:#bcd6ec}
+  .lk:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+
+  .diffkey{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+  .diffkey input{position:absolute;opacity:0;width:0;height:0}
+  .diffkey .face{font-family:inherit;font-weight:700;font-size:12.5px;color:var(--legend);
+    background:var(--cap);border:1px solid var(--cap-sh);border-radius:7px;padding:6px 12px 5px;
+    box-shadow:0 2px 0 var(--cap-sh),0 3px 5px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.4)}
+  .diffkey .cap-letter{color:var(--cap-amber-sh)}
+  .diffkey input:checked + .face{background:var(--cap-amber);border-color:var(--cap-amber-sh);color:#2a2008;
+    transform:translateY(2px);box-shadow:0 0 0 1px var(--cap-amber-sh),inset 0 2px 4px rgba(0,0,0,.35)}
+  .diffkey input:checked + .face .cap-letter{color:#5a4310}
+  .diffkey input:disabled + .face{opacity:.4;cursor:default}
+  .diffkey input:focus-visible + .face{outline:2px solid var(--led);outline-offset:2px}
+  .diffkey .txt{font-size:12px;color:var(--ink-soft);max-width:24ch;line-height:1.3}
+
+  .kb{display:flex;flex-direction:column;gap:7px}
+  .krow{display:grid;grid-template-columns:repeat(60,1fr);gap:7px}
+  .cap{--f:var(--cap);--s:var(--cap-sh);--l:var(--legend);
+    position:relative;height:var(--cap-h);border-radius:7px;background:var(--f);border:1px solid var(--s);
+    display:flex;align-items:center;justify-content:center;user-select:none;
+    box-shadow:0 2px 0 var(--s),0 3px 5px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.4);
+    transition:transform .05s ease,box-shadow .05s ease}
+  .cap .glyph{font-size:18px;font-weight:600;line-height:1;color:var(--l);max-width:100%;overflow:hidden}
+  .cap .corner{position:absolute;top:5px;left:7px;font-size:10px;font-weight:600;color:var(--l);opacity:.5;line-height:1}
+  .cap .empty{opacity:.28;font-weight:400}
+  .cap.special{--f:var(--cap-blue);--s:var(--cap-blue-sh);--l:var(--bone)}
+  .cap.mod{--f:var(--cap-mod);--s:var(--cap-mod-sh);--l:#c7ced6}
+  .cap.mod .glyph{font-size:11px;font-weight:700;letter-spacing:.03em}
+  .cap.dead .glyph{text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1.5px}
+  body.show-diff .cap.diff{--f:var(--cap-amber);--s:var(--cap-amber-sh);--l:#2a2008}
+  .cap.active-mod{box-shadow:0 0 0 1px var(--led),0 0 14px -1px var(--led),0 2px 0 var(--s),inset 0 1px 0 rgba(255,255,255,.4)}
+  .cap.active-mod .glyph{color:var(--led)}
+  .cap.pressed{transform:translateY(3px);box-shadow:0 0 0 1px var(--s),inset 0 2px 5px rgba(0,0,0,.4)}
+  .cap[data-tip]:hover{z-index:10}
+  .cap[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 9px);left:50%;
+    transform:translateX(-50%);background:#171d24;color:var(--ink);border:1px solid var(--rule);border-radius:9px;
+    padding:9px 11px;white-space:pre;font-size:12px;line-height:1.55;z-index:12;
+    box-shadow:0 10px 26px rgba(0,0,0,.5);text-align:left;pointer-events:none}
+
+  .key{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 2px 0;font-size:13px;color:var(--ink-soft)}
+  .key span{display:inline-flex;align-items:center;gap:9px}
+  .chip{width:26px;height:19px;border-radius:5px;flex:0 0 auto;box-shadow:0 1px 0 var(--cap-sh),inset 0 1px 0 rgba(255,255,255,.35)}
+  .chip.bone{background:var(--cap);border:1px solid var(--cap-sh)}
+  .chip.blue{background:var(--cap-blue);border:1px solid var(--cap-blue-sh)}
+  .chip.amber{background:var(--cap-amber);border:1px solid var(--cap-amber-sh)}
+  .chip.dead{background:var(--cap);border:1px solid var(--cap-sh);display:inline-flex;align-items:center;justify-content:center;
+    font-size:12px;color:var(--legend);text-decoration:underline dotted;text-underline-offset:2px}
+  footer{margin:30px 2px 0;padding-top:16px;border-top:1px solid var(--rule);
+    font-size:12.5px;color:var(--ink-faint);line-height:1.6;max-width:72ch}
+  footer code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink-soft);font-size:12px}
+
+  .msg{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;
+    color:var(--ink-soft);font-size:13.5px;line-height:1.55;max-width:60ch}
+  .msg code{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:#1e242b;
+    border:1px solid var(--rule);border-radius:5px;padding:1px 6px;font-size:12px}
+
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  @media (max-width:900px){
+    .app{grid-template-columns:1fr}
+    .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--plate-edge)}
+    .list{max-height:240px}
+    .main{padding:20px 16px 56px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><b>XKB layouts</b><span>X11 keyboard maps, by level</span></div>
+    <div class="search"><input id="q" type="search" placeholder="Search layout, code or language" autocomplete="off" aria-label="Search layouts"></div>
+    <div class="count" id="count"></div>
+    <div class="list" id="list" role="listbox" aria-label="Layouts"></div>
+  </aside>
+
+  <main class="main">
+    <div class="now">
+      <h1 id="title">Loading…</h1>
+      <div class="langs" id="langs"></div>
+      <div class="vlist" id="vlist" role="group" aria-label="Variant"></div>
+    </div>
+
+    <div id="view">
+      <div class="stage">
+        <div class="board">
+          <div class="strip">
+            <div class="grp" role="group" aria-label="Keyboard level">
+              <span class="lbl">LEVEL</span>
+              <button type="button" class="lk" data-layer="0" aria-pressed="true"><span class="n">Base</span><span class="lv">plain</span></button>
+              <button type="button" class="lk" data-layer="1" aria-pressed="false"><span class="n">Shift</span><span class="lv">2</span></button>
+              <button type="button" class="lk" data-layer="2" aria-pressed="false"><span class="n">AltGr</span><span class="lv">3</span></button>
+              <button type="button" class="lk" data-layer="3" aria-pressed="false"><span class="n">AltGr+Shift</span><span class="lv">4</span></button>
+            </div>
+            <span class="spacer"></span>
+            <label class="diffkey">
+              <input type="checkbox" id="diff">
+              <span class="face"><span class="cap-letter">Δ</span>&nbsp;Differences</span>
+              <span class="txt">Light keys that differ from this layout's default</span>
+            </label>
+          </div>
+          <div class="kb" id="kb" aria-label="keyboard"></div>
+        </div>
+      </div>
+
+      <div class="key">
+        <span><i class="chip bone"></i>Letters, digits &amp; symbols</span>
+        <span><i class="chip blue"></i>This layout's own letters, &amp; a held modifier</span>
+        <span><i class="chip amber"></i>Differs from default variant</span>
+        <span><i class="chip dead">◌</i>Dead key (compose, then a letter)</span>
+      </div>
+
+      <footer>
+        Every layout resolved from its XKB definition with <code>setxkbmap&nbsp;-print&nbsp;|&nbsp;xkbcomp&nbsp;-xkb</code>,
+        keysyms mapped through <code>keysymdef.h</code>. Each cap reads
+        <code>Base · Shift · AltGr · AltGr+Shift</code>; a blank level sends nothing. AltGr is the right Alt key.
+        Hold Shift and AltGr on your own keyboard to switch levels live.
+      </footer>
+    </div>
+  </main>
+</div>
+
+<script>
+"use strict";
+const LAYER_NAMES=["Base","Shift","AltGr","AltGr+Shift"];
+// physical ISO rows: position id + physical code + width(0.25u). mod keys {mod,name}
+const P2CODE={
+  TLDE:"Backquote",AE01:"Digit1",AE02:"Digit2",AE03:"Digit3",AE04:"Digit4",AE05:"Digit5",
+  AE06:"Digit6",AE07:"Digit7",AE08:"Digit8",AE09:"Digit9",AE10:"Digit0",AE11:"Minus",AE12:"Equal",
+  AD01:"KeyQ",AD02:"KeyW",AD03:"KeyE",AD04:"KeyR",AD05:"KeyT",AD06:"KeyY",AD07:"KeyU",AD08:"KeyI",
+  AD09:"KeyO",AD10:"KeyP",AD11:"BracketLeft",AD12:"BracketRight",
+  AC01:"KeyA",AC02:"KeyS",AC03:"KeyD",AC04:"KeyF",AC05:"KeyG",AC06:"KeyH",AC07:"KeyJ",AC08:"KeyK",
+  AC09:"KeyL",AC10:"Semicolon",AC11:"Quote",BKSL:"Backslash",
+  AB01:"KeyZ",AB02:"KeyX",AB03:"KeyC",AB04:"KeyV",AB05:"KeyB",AB06:"KeyN",AB07:"KeyM",
+  AB08:"Comma",AB09:"Period",AB10:"Slash",LSGT:"IntlBackslash"
+};
+function p(id){return{pos:id,code:P2CODE[id]};}
+function mod(code,w,name){return{mod:true,code,w,name};}
+const ROWS=[
+  [p("TLDE"),p("AE01"),p("AE02"),p("AE03"),p("AE04"),p("AE05"),p("AE06"),p("AE07"),p("AE08"),p("AE09"),p("AE10"),p("AE11"),p("AE12"),mod("Backspace",8,"Backspace")],
+  [mod("Tab",6,"Tab"),p("AD01"),p("AD02"),p("AD03"),p("AD04"),p("AD05"),p("AD06"),p("AD07"),p("AD08"),p("AD09"),p("AD10"),p("AD11"),p("AD12")],
+  [mod("CapsLock",6,"Caps"),p("AC01"),p("AC02"),p("AC03"),p("AC04"),p("AC05"),p("AC06"),p("AC07"),p("AC08"),p("AC09"),p("AC10"),p("AC11"),p("BKSL")],
+  [mod("ShiftLeft",5,"Shift"),p("LSGT"),p("AB01"),p("AB02"),p("AB03"),p("AB04"),p("AB05"),p("AB06"),p("AB07"),p("AB08"),p("AB09"),p("AB10"),mod("ShiftRight",11,"Shift")],
+  [mod("ControlLeft",6,"Ctrl"),mod("MetaLeft",5,"Super"),mod("AltLeft",5,"Alt"),mod("Space",24,"Space"),mod("AltRight",6,"AltGr"),mod("MetaRight",5,"Super"),mod("ContextMenu",4,"Menu"),mod("ControlRight",5,"Ctrl")]
+];
+
+// ---- build fixed DOM once ----
+const kb=document.getElementById("kb");
+const posCap={}, codeCap={};
+function placeRow(grid,row,gridRow){
+  let col=1;
+  row.forEach(key=>{const w=key.w||4;const cap=buildCap(key);
+    cap.style.gridColumn=col+" / span "+w;cap.style.gridRow=gridRow;grid.appendChild(cap);col+=w;});
+}
+function buildCap(key){
+  const cap=document.createElement("div");
+  if(key.mod){cap.className="cap mod";const g=document.createElement("span");g.className="glyph";
+    g.textContent=key.name;cap.appendChild(g);codeCap[key.code]=cap;return cap;}
+  cap.className="cap";
+  const corner=document.createElement("span");corner.className="corner";
+  const glyph=document.createElement("span");glyph.className="glyph";
+  cap.appendChild(corner);cap.appendChild(glyph);
+  cap._corner=corner;cap._glyph=glyph;cap._pos=key.pos;
+  posCap[key.pos]=cap;codeCap[key.code]=cap;
+  return cap;
+}
+(function(){
+  const rNum=document.createElement("div");rNum.className="krow";placeRow(rNum,ROWS[0],"1");kb.appendChild(rNum);
+  const rMid=document.createElement("div");rMid.className="krow";rMid.style.gridTemplateRows="var(--cap-h) var(--cap-h)";
+  placeRow(rMid,ROWS[1],"1");placeRow(rMid,ROWS[2],"2");
+  const enter=buildCap(mod("Enter",6,"Enter"));enter.style.gridColumn="55 / span 6";enter.style.gridRow="1 / span 2";enter.style.height="auto";rMid.appendChild(enter);
+  kb.appendChild(rMid);
+  const rBot=document.createElement("div");rBot.className="krow";placeRow(rBot,ROWS[3],"1");kb.appendChild(rBot);
+  const rSp=document.createElement("div");rSp.className="krow";placeRow(rSp,ROWS[4],"1");kb.appendChild(rSp);
+})();
+
+// ---- state ----
+let INDEX=[], current=null, variant="", layoutData=null, diffSet=new Set();
+let stickyLayer=0, heldLayer=null, shiftHeld=false, altgrHeld=false;
+const cache={};
+const LETTER=/\p{L}/u, ASCII=/^[A-Za-z]$/;
+
+// ---- data ----
+async function boot(){
+  let idx;
+  try{ idx=await (await fetch("data/index.json")).json(); }
+  catch(e){ fail(); return; }
+  INDEX=idx.layouts;
+  buildList("");
+  const pref=INDEX.find(l=>l.code==="ee")||INDEX[0];
+  selectLayout(pref.code, "nodeadkeys");
+}
+function fail(){
+  document.getElementById("title").textContent="Can't load layout data";
+  document.getElementById("view").innerHTML=
+    '<div class="msg">The layout files under <code>data/</code> could not be fetched. '+
+    'A browser blocks <code>fetch()</code> from <code>file://</code>, so run a local server from the project folder:'+
+    '<br><br><code>python3 -m http.server</code><br><br>then open <code>http://localhost:8000/</code>. '+
+    'On GitHub Pages it works directly.</div>';
+}
+async function selectLayout(code, preferVariant){
+  if(!cache[code]){
+    try{ cache[code]=await (await fetch("data/kb/"+code+".json")).json(); }
+    catch(e){ fail(); return; }
+  }
+  current=code; layoutData=cache[code];
+  const vs=Object.keys(layoutData.variants);
+  variant=(preferVariant!=null && vs.includes(preferVariant))?preferVariant:vs[0];
+  document.querySelectorAll(".li").forEach(el=>el.classList.toggle("on",el.dataset.code===code));
+  const meta=INDEX.find(l=>l.code===code)||{langs:[]};
+  document.getElementById("title").textContent=layoutData.name;
+  document.getElementById("langs").textContent=
+    (meta.langs&&meta.langs.length?meta.langs.join(", ")+"  ":"")+"· "+code;
+  buildVariants();
+  applyVariant();
+}
+function buildVariants(){
+  const box=document.getElementById("vlist");box.innerHTML="";
+  Object.keys(layoutData.variants).forEach(v=>{
+    const b=document.createElement("button");b.type="button";b.className="vk";
+    b.textContent=layoutData.variants[v].name;
+    b.setAttribute("aria-pressed", v===variant?"true":"false");
+    b.addEventListener("click",()=>{variant=v;applyVariant();
+      box.querySelectorAll(".vk").forEach(x=>x.setAttribute("aria-pressed","false"));
+      b.setAttribute("aria-pressed","true");});
+    box.appendChild(b);
+  });
+}
+function applyVariant(){
+  const def=layoutData.variants[""]||layoutData.variants[Object.keys(layoutData.variants)[0]];
+  const cur=layoutData.variants[variant];
+  diffSet=new Set();
+  if(cur!==def){
+    for(const pos in cur.k){
+      const a=cur.k[pos], b=def.k[pos];
+      if(!b||JSON.stringify(a)!==JSON.stringify(b)) diffSet.add(pos);
+    }
+  }
+  const diffBox=document.getElementById("diff");
+  diffBox.disabled=(cur===def);
+  // tooltips + static classes
+  for(const pos in posCap){
+    const cap=posCap[pos], L=cur.k[pos], dead=(cur.dead&&cur.dead[pos])||"0000";
+    cap.classList.toggle("diff",diffSet.has(pos));
+    const base=L?L[0]:"";
+    cap.classList.toggle("special", !!base && LETTER.test(base) && !ASCII.test(base));
+    if(L){cap.dataset.tip=LAYER_NAMES.map((n,i)=>
+      n.padEnd(12," ")+(L[i]||"·")+(dead[i]==="1"?"  (dead)":"")).join("\n"); cap._dead=dead; cap._L=L;}
+    else{cap.removeAttribute("data-tip");cap._dead="0000";cap._L=null;}
+  }
+  render();
+}
+
+function render(){
+  const layer=heldLayer!=null?heldLayer:stickyLayer;
+  document.querySelectorAll(".lk").forEach(b=>b.setAttribute("aria-pressed",(+b.dataset.layer===stickyLayer)?"true":"false"));
+  for(const pos in posCap){
+    const cap=posCap[pos], L=cap._L;
+    if(!L){cap._glyph.textContent="";cap._corner.textContent="";cap.classList.remove("dead");continue;}
+    const ch=L[layer];
+    if(ch){cap._glyph.textContent=ch;cap._glyph.classList.remove("empty");}
+    else{cap._glyph.textContent="·";cap._glyph.classList.add("empty");}
+    cap._corner.textContent=(layer!==0&&L[0])?L[0]:"";
+    cap.classList.toggle("dead", cap._dead&&cap._dead[layer]==="1");
+  }
+  setMod("ShiftLeft",layer===1||layer===3);setMod("ShiftRight",layer===1||layer===3);setMod("AltRight",layer===2||layer===3);
+}
+function setMod(code,on){const c=codeCap[code];if(c)c.classList.toggle("active-mod",on);}
+
+// ---- sidebar ----
+function buildList(filter){
+  const list=document.getElementById("list");list.innerHTML="";
+  const f=filter.trim().toLowerCase();
+  const rows=INDEX.filter(l=>{
+    if(!f) return true;
+    if(l.code.toLowerCase().includes(f)||l.name.toLowerCase().includes(f)) return true;
+    if((l.langs||[]).some(x=>x.toLowerCase().includes(f))) return true;
+    return l.variants.some(v=>v.name.toLowerCase().includes(f));
+  });
+  rows.forEach(l=>{
+    const b=document.createElement("button");b.type="button";b.className="li";b.dataset.code=l.code;
+    if(l.code===current)b.classList.add("on");
+    b.innerHTML='<div class="nm"></div><div class="mt"></div>';
+    b.querySelector(".nm").textContent=l.name;
+    const nv=l.variants.length-1;
+    b.querySelector(".mt").textContent=l.code+(l.langs&&l.langs.length?" · "+l.langs.slice(0,3).join(" "):"")+(nv>0?" · "+nv+" variant"+(nv>1?"s":""):"");
+    b.addEventListener("click",()=>selectLayout(l.code));
+    list.appendChild(b);
+  });
+  document.getElementById("count").textContent=rows.length+" of "+INDEX.length+" layouts";
+}
+document.getElementById("q").addEventListener("input",e=>buildList(e.target.value));
+
+// ---- controls ----
+document.querySelectorAll(".lk").forEach(b=>b.addEventListener("click",()=>{stickyLayer=+b.dataset.layer;render();}));
+document.getElementById("diff").addEventListener("change",e=>document.body.classList.toggle("show-diff",e.target.checked));
+
+// ---- physical keyboard ----
+function recompute(){heldLayer=(shiftHeld||altgrHeld)?((shiftHeld?1:0)+(altgrHeld?2:0)):null;render();}
+addEventListener("keydown",e=>{
+  if(e.target&&e.target.id==="q") return;
+  if(e.code==="AltRight"){altgrHeld=true;e.preventDefault();}
+  if(e.shiftKey)shiftHeld=true;
+  if(e.getModifierState&&e.getModifierState("AltGraph"))altgrHeld=true;
+  const c=codeCap[e.code];if(c)c.classList.add("pressed");
+  recompute();
+});
+addEventListener("keyup",e=>{
+  if(e.code==="AltRight")altgrHeld=false;
+  if(e.code==="ShiftLeft"||e.code==="ShiftRight"||!e.shiftKey)shiftHeld=false;
+  if(e.getModifierState&&!e.getModifierState("AltGraph"))altgrHeld=false;
+  const c=codeCap[e.code];if(c)c.classList.remove("pressed");
+  recompute();
+});
+addEventListener("blur",()=>{shiftHeld=altgrHeld=false;
+  document.querySelectorAll(".pressed").forEach(c=>c.classList.remove("pressed"));recompute();});
+
+boot();
+</script>
+</body>
+</html>
